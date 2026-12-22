@@ -155,7 +155,13 @@ let cached: Promise<SqlDb> | null = null
 /** Process-wide DB handle (warm serverless instances reuse the pool). */
 export function getDb(): Promise<SqlDb> {
   if (!cached) {
-    const url = process.env.DATABASE_URL
+    // Integration-provisioned vars first: a manually set DATABASE_URL may
+    // hold a stale (pre-rotation) password.
+    const url =
+      process.env.POSTGRES_PRISMA_URL ||
+      process.env.POSTGRES_URL ||
+      process.env.SUPABASE_DB_URL ||
+      process.env.DATABASE_URL
     cached =
       url && /^postgres(ql)?:\/\//.test(url)
         ? createPostgresDb(url)

@@ -251,7 +251,9 @@ version — not deployed yet, pending Supabase project creation:
 2. Authentication → URL Configuration: Site URL
    `https://verifi-agent.vercel.app`, redirect allowlist
    `https://verifi-agent.vercel.app/**`.
-3. Set Vercel env vars: `DATABASE_URL` (transaction pooler, 6543),
+3. Set Vercel env vars: `DATABASE_URL` (transaction pooler, 6543;
+   `POSTGRES_PRISMA_URL`/`POSTGRES_URL`/`SUPABASE_DB_URL` from the Vercel
+   Supabase integration are accepted as fallbacks),
    `AUTH_MODE=supabase`, `SUPABASE_URL`, `STORAGE_PROVIDER=supabase`,
    `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
    (+ `SUPABASE_JWT_SECRET` only for legacy HS256 projects).
