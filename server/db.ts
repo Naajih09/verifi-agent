@@ -130,6 +130,9 @@ function sanitizePgUrl(raw: string): string {
     const u = new URL(raw)
     u.searchParams.delete('pgbouncer')
     u.searchParams.delete('connection_limit')
+    // sslmode=require in the URL overrides Pool ssl.rejectUnauthorized=false
+    // and Supabase's chain then fails verification; Pool ssl config governs.
+    u.searchParams.delete('sslmode')
     return u.toString()
   } catch {
     return raw
