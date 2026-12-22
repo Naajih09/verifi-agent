@@ -1,0 +1,167 @@
+// Verifi data model.
+//
+// Local development uses SQLite (zero setup). Production uses Postgres:
+// `npm run db:postgres-schema` generates prisma/schema.postgres.prisma from
+// this file (only the datasource provider changes — models deliberately avoid
+// SQLite-only or Postgres-only features: no native enums, no arrays), then
+// point DATABASE_URL at the hosted Postgres and run migrations against that
+// schema. See README "Database: SQLite dev -> Postgres production".
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  name         String?
+  // Auth seam: the identity provider that issued this user's credential
+  // (e.g. "dev", "clerk", "supabase", "authjs") and its subject id.
+  authProvider String     @default("dev")
+  authSubject  String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  businesses   Business[]
+
+  @@unique([authProvider, authSubject])
+  @@map("users")
+}
+
+model Business {
+  id              String   @id @default(cuid())
+  ownerId         String
+  owner           User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name            String
+  sector          String
+  city            String
+  country         String
+  foundedYear     Int
+  pitch           String
+  // Founder-controlled sensitive fields, label -> value. Only revealed in a
+  // proof pack when the founder explicitly chooses to reveal them.
+  // Production hardening: encrypt at rest / move to a secrets-backed store.
+  sensitiveFields Json     @default("{}")
+  // True only for the explicitly seeded fictional demo business
+  // (`npm run seed:demo`). Real businesses are never seeded.
+  isDemo          Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  claims        Claim[]
+  verifications Verification[]
+  proofPacks    ProofPack[]
+  memoryEvents  MemoryEvent[]
+
+  @@index([ownerId, createdAt])
+  @@map("businesses")
+}
+
+model Claim {
+  id         String   @id @default(cuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  // revenue | customers | operations | compliance | team | impact
+  // (string + API validation instead of a native enum, for SQLite/Postgres parity)
+  category   String
+  statement  String
+  value      Float?
+  unit       String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  evidence   Evidence[]
+
+  @@index([businessId, createdAt])
+  @@map("claims")
+}
+
+model Evidence {
+  id              String   @id @default(cuid())
+  claimId         String
+  claim           Claim    @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  // bank_statement | invoice | receipt | registration | photo | contract |
+  // platform_export | testimonial | other
+  kind            String
+  title           String
+  detail          String
+  value           Float?
+  issuedAt        DateTime
+  // Founder-controlled: may this evidence be shown to investors?
+  shareable       Boolean  @default(true)
+  // Uploaded document, if any. Bytes live in object storage (local disk in
+  // dev, S3-compatible in prod); the DB keeps only the key + metadata.
+  fileKey         String?
+  fileName        String?
+  mimeType        String?
+  sizeBytes       Int?
+  storageProvider String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([claimId, createdAt])
+  @@map("evidence")
+}
+
+// One verification run of the rules-based engine over all of a business's
+// claims. `results` holds the per-claim assessments incl. the per-check
+// breakdown, so any verdict can be audited later exactly as produced.
+model Verification {
+  id            String     @id @default(cuid())
+  businessId    String
+  business      Business   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  trustScore    Int
+  engineVersion String
+  results       Json
+  createdAt     DateTime   @default(now())
+  proofPacks    ProofPack[]
+
+  @@index([businessId, createdAt])
+  @@map("verifications")
+}
+
+model ProofPack {
+  id              String        @id @default(cuid())
+  businessId      String
+  business        Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  verificationId  String?
+  verification    Verification? @relation(fields: [verificationId], references: [id], onDelete: SetNull)
+  fingerprint     String
+  trustScore      Int
+  // The full pack content exactly as shared with investors.
+  payload         Json
+  revealedFields  Json          @default("{}")
+  // Stellar testnet attestation, recorded after anchoring.
+  attestationHash String?
+  stellarTxHash   String?
+  stellarLedger   Int?
+  anchoredAt      DateTime?
+  // Proof-based tranche release (testnet), recorded after disbursement.
+  trancheTxHash   String?
+  trancheAmountXlm String?
+  trancheLedger   Int?
+  trancheAt       DateTime?
+  createdAt       DateTime      @default(now())
+
+  @@index([businessId, createdAt])
+  @@index([fingerprint])
+  @@map("proof_packs")
+}
+
+// Append-only audit/memory timeline per business: claims, evidence,
+// verification runs, score changes, packs, anchors.
+model MemoryEvent {
+  id         String   @id @default(cuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  kind       String
+  summary    String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([businessId, createdAt])
+  @@map("memory_events")
+}

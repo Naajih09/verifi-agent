@@ -1,6 +1,11 @@
 import { Account, Keypair } from '@stellar/stellar-sdk'
 import { describe, expect, it } from 'vitest'
-import { assessClaim, buildProofPack } from './agent'
+import { demoBusiness, demoClaims, demoEvidence } from '../../prisma/demo-data'
+import {
+  assessBusiness,
+  buildProofPackContent,
+} from '../../server/verification/engine'
+import { EngineClaim, EngineEvidence } from '../../server/verification/checks'
 import {
   attestationHash,
   attestationPayload,
@@ -8,14 +13,28 @@ import {
   sha256Hex,
   trancheAmountXlm,
 } from './attestation'
-import { seedClaims, seedEvidence, seedProfile } from './seed'
 import { buildAttestationTx, buildDisbursementTx, explorerTxUrl } from './stellar'
 
 const NOW = new Date('2026-12-22')
 
 function demoPack(reveal: Record<string, boolean> = {}) {
-  const assessments = seedClaims.map((c) => assessClaim(c, seedEvidence, NOW))
-  return buildProofPack(seedProfile, seedClaims, seedEvidence, assessments, reveal, NOW)
+  const claims: EngineClaim[] = demoClaims.map((c) => ({
+    id: c.key, category: c.category, statement: c.statement,
+    value: c.value ?? null, unit: c.unit ?? null,
+  }))
+  const evidenceFor = (key: string): EngineEvidence[] =>
+    demoEvidence.filter((e) => e.claimKey === key).map((e, i) => ({
+      id: `${key}-${i}`, kind: e.kind, title: e.title, detail: e.detail,
+      value: e.value ?? null, issuedAt: e.issuedAt, shareable: e.shareable,
+    }))
+  const assessments = assessBusiness(
+    claims, new Map(claims.map((c) => [c.id, evidenceFor(c.id)])), NOW,
+  )
+  return buildProofPackContent(
+    demoBusiness,
+    claims.map((c) => ({ ...c, evidence: evidenceFor(c.id) })),
+    assessments, reveal, NOW,
+  )
 }
 
 describe('attestation payload privacy', () => {

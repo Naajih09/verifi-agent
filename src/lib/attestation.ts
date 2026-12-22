@@ -1,4 +1,4 @@
-import { ProofPack } from './types'
+import { ProofPackContent } from '../../shared/domain'
 
 /**
  * Proof-pack attestation payload + hashing (pure logic, no network).
@@ -22,7 +22,7 @@ export interface AttestationPayload {
   claims: Array<{ statement: string; verdict: string; score: number }>
 }
 
-export function attestationPayload(pack: ProofPack): AttestationPayload {
+export function attestationPayload(pack: ProofPackContent): AttestationPayload {
   return {
     app: 'verifi',
     version: 1,
@@ -55,7 +55,7 @@ export async function sha256Hex(input: string): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
-export async function attestationHash(pack: ProofPack): Promise<string> {
+export async function attestationHash(pack: ProofPackContent): Promise<string> {
   return sha256Hex(canonicalJson(attestationPayload(pack)))
 }
 

@@ -1,138 +1,343 @@
 # Verifi — proof, not promises
 
-**Verifi is an AI agent that verifies SME claims against evidence, remembers the
-business over time, and produces privacy-preserving investor proof packs.**
+**Verifi verifies SME claims against evidence, remembers the business over
+time, and produces privacy-preserving investor proof packs** — so a good
+business isn't passed over because an investor can't tell proof from promises,
+and a founder doesn't have to hand out bank statements and full books to be
+believed.
 
 Built by Naajih Siraj (Kaduna, Nigeria — founder of NaajihBiz, CS student at
-Ahmadu Bello University) for the Jan 2027 hackathon season. See
-[`docs/hackathon-plan.md`](docs/hackathon-plan.md) for how one core product maps
-to each hackathon.
+Ahmadu Bello University). Mobile-first, real database, real API: this is a
+production foundation that also serves the Jan 2027 hackathon season (see
+[`docs/hackathon-plan.md`](docs/hackathon-plan.md)), not a demo that dies after
+judging.
 
-## The problem
+> **Honest labelling:** the verification engine today is **rules-based and
+> deterministic** — transparent checks over structured claim/evidence fields,
+> every score decomposed into points with plain-language reasons. It is not
+> an LLM judge and the UI never claims otherwise. LLM extraction, OCR and
+> bank/registry APIs are documented production seams (below), not features.
 
-SMEs pitching investors make claims — "₦4.2M monthly revenue", "120 active
-customers" — that investors can't verify, so good businesses get passed over
-and trust breaks down. The usual fix (share your bank statements and full
-books) exposes exactly the private data founders shouldn't have to hand out.
+## Run it locally (real database, zero setup)
 
-## What Verifi does
-
-1. **Claims** — the founder states structured claims (revenue, customers,
-   compliance, team…), each optionally with a figure.
-2. **Evidence** — documents are attached per claim (bank statement, invoices,
-   registration, platform export…), each marked *shared* or *private*.
-3. **Verification agent** — scores every claim 0–100 with plain-language
-   reasons and gaps, weighing evidence strength, recency, relevance, numeric
-   consistency, and corroboration across independent evidence types. Evidence
-   that contradicts a claim is flagged, not hidden.
-4. **Memory** — every claim, document and score change is remembered across
-   sessions. Re-running verification diffs against the previous run, so
-   investors can audit *why* a verdict changed.
-5. **Investor proof pack** — a shareable pack with verdicts, scores and only
-   the proof the founder chose to disclose. Private evidence still counts
-   toward the score ("+1 private item verified by agent, not disclosed").
-   Sensitive fields (bank account, exact profit, supplier list) stay hidden
-   unless revealed. Each pack carries a deterministic fingerprint so any
-   alteration is detectable.
-6. **Nudges** — the agent tells the founder the next best action to raise
-   their trust score ("growth claim has no evidence — add Q3 vs Q4 figures").
-7. **Stellar attestation + tranche** — the proof pack's SHA-256 hash is
-   anchored on Stellar testnet, and an investor tranche is released in
-   proportion to the verified trust score (see below).
-
-## Run it
+Requires Node ≥ 22.5.
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173
-npm test         # agent-engine + Stellar attestation unit tests
-npm run build    # production build
-npm run stellar:demo   # anchor demo pack + release tranche on Stellar testnet (CLI)
+VITE_DEV_AUTH=true npm run dev   # http://localhost:5173 — UI + /api/*, dev user
 ```
 
-No API keys needed: the demo agent engine (`src/lib/agent.ts`) is local and
-deterministic, with seeded fictional demo data, so judges can try everything
-instantly. State persists in `localStorage` (that's the demo memory store).
+That's it. `VITE_DEV_AUTH=true` (with the default server `AUTH_MODE=dev`)
+skips the sign-in screen locally; production uses Supabase Auth (below).
+On first request the app creates a real SQLite database at
+`.data/verifi.db` (tables: users, businesses, claims, evidence,
+verifications, proof_packs, memory_events) and starts **empty** — after
+sign-in the first screen is the real create-business flow. No seeded
+fictional SME, no localStorage state.
+
+Optional, explicit demo data (fictional, clearly labelled `isDemo`):
+
+```bash
+npm run seed:demo    # creates "Kano Fresh Foods Ltd (demo)" — never automatic
+npm test             # engine, API+DB, Supabase auth, storage, Stellar: engine, API+DB integration, auth, storage, Stellar
+npm run build        # typecheck + production build
+npm run stellar:demo # anchor demo pack + release tranche on Stellar testnet (CLI)
+```
+
+Configuration is env-based; copy [`.env.example`](.env.example) to `.env` to
+override. Defaults are safe for local dev only.
+
+Screenshots (360×740 mobile + desktop, incl. empty-state onboarding):
+[`docs/screenshots/`](docs/screenshots/).
+
+## What it does
+
+1. **Business profile** — a founder creates their real business (sector, city,
+   pitch, plus private fields like CAC number / bank account that stay hidden
+   unless explicitly revealed per pack).
+2. **Claims** — structured claims (revenue, customers, compliance, team…),
+   each optionally with a figure.
+3. **Evidence** — documents attached per claim (bank statement, invoice,
+   registration, platform export…), each marked *shared* or *private*, with
+   optional file upload (local disk in dev, private Supabase Storage bucket
+   in production, per-user RLS).
+4. **Verification** — the server-side rules engine scores every claim 0–100
+   (document strength, recency, relevance, numeric consistency,
+   corroboration), with per-check points, reasons and gaps. Evidence that
+   contradicts a claim is flagged, never hidden. Every run is persisted.
+5. **Memory / audit trail** — claims, evidence, runs, score changes, packs
+   and anchors are append-only `memory_events` in the database, so a verdict
+   from month 1 can be audited in month 3.
+6. **Investor proof pack** — persisted, fingerprinted pack with verdicts and
+   only the proof the founder chose to disclose. Private evidence still counts
+   toward the score ("+1 private item checked by Verifi, not disclosed").
+7. **Stellar attestation + tranche** — the pack's SHA-256 hash is anchored on
+   Stellar testnet and a tranche is released in proportion to the trust
+   score; both results are recorded back onto the persisted pack.
 
 ## Architecture
 
 ```
-src/lib/types.ts   Domain model: claims, evidence, verdicts, memory, proof pack
-src/lib/agent.ts   Agent engine: assessClaim, trustScore, buildProofPack,
-                   diffMemory, nextActions, fingerprint
-src/lib/seed.ts    Fictional demo SME ("Kano Fresh Foods Ltd")
-src/lib/attestation.ts  Canonical attestation payload, SHA-256, tranche math
-src/lib/stellar.ts Stellar testnet: anchor proof pack, release tranche
-src/components/StellarPanel.tsx  Stellar tab UI (SDK lazy-loaded on click)
-scripts/stellar-demo.ts  CLI version of the Stellar demo
-src/App.tsx        UI: Overview / Claims & evidence / Agent memory / Proof pack / Stellar
-public/agent-manifest.json   Draft agent-network manifest (see plan)
+┌────────────────────────────────────────────────────────────────┐
+│ Web client (React + TS + Tailwind, mobile-first)               │
+│  360px first: bottom nav, ≥44px targets, single-column flows   │
+│  md:/lg: top tabs, two-column layouts                          │
+│  src/App.tsx · src/components/* · src/lib/api.ts (typed)       │
+└──────────────────────────┬─────────────────────────────────────┘
+                           │ JSON over /api/*
+┌──────────────────────────▼─────────────────────────────────────┐
+│ API layer — one router, three hosts                            │
+│  api/*.ts            Vercel serverless functions (production)  │
+│  vite.config.ts      dev middleware (local, same router)       │
+│  server/router.ts    framework-agnostic handler + Zod schemas  │
+│  server/auth.ts      dev user (local) / Supabase JWT via JWKS   │
+│  server/storage.ts   local disk (dev) / Supabase bucket (prod) │
+└──────────────────────────┬─────────────────────────────────────┘
+                           │
+┌──────────────────────────▼─────────────────────────────────────┐
+│ Services + repository                                          │
+│  server/verification/  pluggable evidence checks -> scores     │
+│  server/repository.ts  all persistence, ownership-scoped       │
+│  server/db.ts          SQLite (dev) / Postgres (prod) driver   │
+└──────────────────────────┬─────────────────────────────────────┘
+                           │
+        SQLite file (.data/verifi.db)  |  Supabase Postgres
+        prisma/schema.prisma = canonical data model (both)
 ```
 
-### Production seams (where the real integrations plug in)
+Stellar signing happens client-side with ephemeral testnet keypairs
+(`src/lib/stellar.ts`, lazy-loaded); the API only records the resulting
+public tx hashes against the proof pack.
 
-| Demo today | Production |
+### Data model (`prisma/schema.prisma`)
+
+| Table | Holds |
 |---|---|
-| Deterministic scoring over structured fields | LLM judge reading evidence documents (OCR + reasoning), same verdict schema |
-| `localStorage` memory | Context/memory store with shared memory, decision traces, versioned artifacts (Meko datapack per SME) |
-| FNV fingerprint + SHA-256 attestation anchored on Stellar testnet | Same anchor on mainnet / Soroban registry contract; ZK/FHE threshold proofs ("revenue ≥ X" without revealing X) |
-| Single-page app | Browser-run multi-agent network (front agent + claim-extractor, evidence-checker, memory-keeper, proof-pack) discoverable by other agentic sites |
+| `users` | Owners; `authProvider`/`authSubject` = Supabase Auth identity |
+| `businesses` | Profile + `sensitiveFields` (JSON) + `isDemo` flag; owned by a user |
+| `claims` | Category, statement, optional figure/unit |
+| `evidence` | Kind, title/detail, figure, date, shareable flag, file key/metadata |
+| `verifications` | One row per run: trust score, engine version, full per-claim results incl. check breakdown |
+| `proof_packs` | Pack payload + fingerprint + Stellar anchor/tranche records |
+| `memory_events` | Append-only audit timeline per business |
 
-## Stellar integration (Stellar Hacks: Full Orbit)
+Models deliberately avoid provider-specific features (no native enums/arrays;
+categories are strings validated at the API), so the same schema runs on
+SQLite and Postgres.
 
-**Proof, anchored. Funds, released by proof.** The **Stellar ⚓** tab does two
-real Stellar testnet transactions — no mock, no backend:
+### API
 
-1. **Attestation** — the proof pack is reduced to a privacy-minimal payload
-   (business name, trust score, per-claim verdicts/scores, pack fingerprint —
-   *no* evidence titles, *no* sensitive fields), canonicalised and hashed
-   with SHA-256. The hash is anchored as the **memo hash** of a testnet
-   transaction that also writes `verifi:proof` (fingerprint) and
-   `verifi:score` (trust score) as `manageData` entries. Anyone holding the
-   pack can recompute the hash and verify it against the chain; the chain
-   itself reveals nothing private. If evidence changes after anchoring, the
-   UI flags the anchored pack as stale.
-2. **Proof-based tranche** — an investor commits up to 100 XLM (testnet);
-   the agent releases a share proportional to the verified trust score
-   (below 20/100, nothing moves). The payment's memo hash is the same
-   attestation hash, permanently binding the money to the exact proof that
-   justified it. Add evidence for the unsupported growth claim and watch the
-   releasable tranche grow.
+```
+GET    /api/health
+GET    /api/me
+GET    /api/businesses
+POST   /api/businesses                              create business
+GET    /api/businesses/:id                          full workspace bundle
+PATCH  /api/businesses/:id                          edit profile
+DELETE /api/businesses/:id
+POST   /api/businesses/:id/claims
+DELETE /api/businesses/:id/claims/:claimId
+POST   /api/businesses/:id/claims/:claimId/evidence
+PATCH  /api/businesses/:id/evidence/:evidenceId     { shareable }
+DELETE /api/businesses/:id/evidence/:evidenceId
+POST   /api/businesses/:id/uploads                  local upload / S3 presign
+POST   /api/businesses/:id/verify                   run + persist verification
+GET    /api/businesses/:id/proof-packs
+POST   /api/businesses/:id/proof-packs              { reveal: {field: bool} }
+POST   /api/businesses/:id/proof-packs/:packId/stellar   record anchor/tranche
+```
 
-Demo accounts are **ephemeral testnet keypairs generated in the browser** and
-funded by Friendbot; secrets live only in memory and are never stored, logged
-or committed. Production would sign with founder/investor wallets (e.g.
-Freighter) and settle in USDC — the same payment operation with an issued
-asset and a trustline. To anchor from your own *testnet* account in the CLI
-demo, set `STELLAR_SECRET` in your environment (never commit it; never put a
-mainnet secret in a frontend).
+Every business-scoped route ownership-checks against the signed-in user.
 
-### Verified testnet transactions (2026-12-22, demo pack, trust score 27/100)
+## Verification engine
+
+`server/verification/checks.ts` — each check is a pure function
+`(claim, evidence, now) -> { score 0..1, weight, reasons, gaps }`:
+
+| Check | Weight | What it measures |
+|---|---|---|
+| Document strength | 40 | Strongest evidence type (bank statement 0.95 … testimonial 0.35) |
+| Numeric consistency | 25 | Evidence figures vs claimed figure; contradiction caps the claim at 34 |
+| Recency | 15 | Newest evidence age (≤45d full, decays to 0.4 after a year) |
+| Relevance | 10 | Evidence wording vs claim wording (keyword overlap) |
+| Corroboration | 10 | Independent evidence types agreeing |
+
+Trust score = 0.7·average + 0.3·weakest claim, so one unsupported headline
+claim drags the pack down — how investors actually read it.
+
+**Production seams** (each is one new check module in the same shape):
+LLM extraction reading the uploaded document, OCR for scanned statements,
+bank-statement/balance APIs (e.g. Mono/Okra-style Nigerian open banking),
+CAC registry lookup for registration claims, platform APIs (WhatsApp
+Business / POS exports) instead of manual figures. Until those exist, the
+engine is labelled rules-based everywhere.
+
+## Database: SQLite dev → Postgres production
+
+Local dev needs nothing: SQLite via Node's built-in driver, schema created
+idempotently on first connect (`server/db.ts`), file at `.data/verifi.db`
+(override with `DATABASE_URL=file:./path.db`).
+
+Production uses **Supabase Postgres** (chosen 2026-12-22, all-in-one with
+Auth + Storage — full runbook in
+[`docs/supabase-setup.md`](docs/supabase-setup.md)) through the same
+repository code. Run
+[`supabase/migrations/20261222000001_verifi_init.sql`](supabase/migrations/20261222000001_verifi_init.sql)
+in the SQL editor (tables + RLS), and set `DATABASE_URL` to the
+**transaction-pooler** URI (port 6543). The runtime also creates tables
+idempotently on first connect, mirroring `prisma/schema.prisma` exactly.
+
+For managed schema evolution, Prisma is the canonical tooling:
+
+```bash
+npm run db:postgres-schema   # generates prisma/schema.postgres.prisma
+npx prisma migrate dev --schema prisma/schema.postgres.prisma   # author migrations
+npx prisma migrate deploy --schema prisma/schema.postgres.prisma # apply in prod
+```
+
+> **Known deviation (2026-12-22):** Prisma Client is not yet the *runtime*
+> driver — the Prisma engine binaries could not be downloaded/verified in the
+> build environment where this rebuild was done, so the runtime uses
+> `node:sqlite` (dev) and `pg` (prod) behind `server/repository.ts`. The
+> Prisma schema is still the canonical model, migrations mirror it, and the
+> repository interface is the seam where a PrismaClient implementation can
+> replace the driver without touching handlers. Adopting Prisma Client at
+> runtime is a small, mechanical follow-up once `prisma generate` runs in a
+> normal environment.
+
+## Auth
+
+Supabase Auth, mobile-first sign-in UI (`src/components/AuthScreen.tsx`):
+email+password, create account, and magic link. The workspace only opens
+for a signed-in session; sign-out is in the header. A production build
+without Supabase env shows a configuration error — never fake auth.
+
+`server/auth.ts` verifies the Supabase access token on every API request:
+
+- **`AUTH_MODE=supabase`** (production): ES256/RS256 tokens verified against
+  the project JWKS (`<SUPABASE_URL>/auth/v1/.well-known/jwks.json`), issuer
+  + audience (`authenticated`) + expiry checked; legacy HS256 projects via
+  `SUPABASE_JWT_SECRET`. The verified `sub` becomes
+  `users.authSubject` (`authProvider='supabase'`).
+- **`AUTH_MODE=dev`** (explicit, local only): requests act as
+  `DEV_USER_EMAIL`; pair with `VITE_DEV_AUTH=true` to skip the sign-in
+  screen. **Refused when `NODE_ENV=production`**, and `VITE_DEV_AUTH` is
+  ignored in production builds.
+
+## Evidence file storage
+
+`server/storage.ts` — bytes never live in the database; rows store key +
+metadata.
+
+- **`STORAGE_PROVIDER=local`** (dev): base64 upload through the API to
+  `UPLOAD_DIR` (default `.data/uploads`), 5 MB cap.
+- **`STORAGE_PROVIDER=supabase`** (production): private Supabase Storage
+  bucket `evidence`. The API authorizes the business and names the object
+  `users/<auth-uid>/businesses/<businessId>/<uuid>-<file>`; the signed-in
+  browser uploads directly via supabase-js and bucket RLS policies only
+  allow each user their own prefix (see
+  [`supabase/migrations/20261222000002_evidence_storage.sql`](supabase/migrations/20261222000002_evidence_storage.sql)).
+- **`STORAGE_PROVIDER=s3`** (alternative): S3-compatible storage
+  (Cloudflare R2 / AWS S3) via SigV4 presigned PUT. Env: `S3_ENDPOINT`,
+  `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION`.
+
+## Deploy (Vercel + Supabase, free-tier friendly)
+
+Full runbook: [`docs/supabase-setup.md`](docs/supabase-setup.md). Short
+version — not deployed yet, pending Supabase project creation:
+
+1. Create the Supabase project; run both `supabase/migrations/*.sql` files
+   (tables + RLS; private `evidence` bucket + policies).
+2. Authentication → URL Configuration: Site URL
+   `https://verifi-agent.vercel.app`, redirect allowlist
+   `https://verifi-agent.vercel.app/**`.
+3. Set Vercel env vars: `DATABASE_URL` (transaction pooler, 6543),
+   `AUTH_MODE=supabase`, `SUPABASE_URL`, `STORAGE_PROVIDER=supabase`,
+   `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
+   (+ `SUPABASE_JWT_SECRET` only for legacy HS256 projects).
+4. Deploy (repo already imported; pushes to `main` auto-deploy once pushed).
+   Verify `GET /api/health` returns `{"ok":true,"db":"postgres",…}`, sign
+   up, and walk the checklist in the setup doc.
+
+## Stellar integration (testnet)
+
+**Proof, anchored. Funds, released by proof.** For the latest persisted
+proof pack, the Stellar tab does two real Stellar **testnet** transactions:
+
+1. **Attestation** — SHA-256 over a privacy-minimal payload (business name,
+   trust score, per-claim verdicts/scores, fingerprint — no evidence titles,
+   no sensitive fields), anchored as the memo hash plus `manageData`
+   `verifi:proof` / `verifi:score`. Anyone holding the pack can recompute and
+   verify; the chain reveals nothing private.
+2. **Proof-based tranche** — up to 100 testnet XLM released in proportion to
+   the trust score (below 20/100 nothing moves), memo hash = the same
+   attestation hash.
+
+Results are recorded via the API onto the `proof_packs` row and the memory
+timeline. Demo accounts are ephemeral Friendbot-funded keypairs generated in
+the browser; secrets live only in memory. Production would sign with
+founder/investor wallets (e.g. Freighter) and settle in USDC — same payment
+operation, issued asset + trustline.
+
+Verified testnet transactions from the earlier demo pack (2026-12-22,
+trust score 27/100 under the old scoring):
 
 | Action | Tx | Ledger |
 |---|---|---|
-| Attestation (memo hash `03d9ca8b…48f65`, `verifi:proof=vrf_27649b82a80ee710`, `verifi:score=27`) | [`b5f760f5…fa1cb`](https://stellar.expert/explorer/testnet/tx/b5f760f548e8471e37b5b8c56a12b1e88897b99a52dc311190e31ed10cefa1cb) | 6384826 |
-| Tranche release (27 testnet XLM investor → SME, same memo hash) | [`69d7fe12…e3e9`](https://stellar.expert/explorer/testnet/tx/69d7fe1218794846bede9236bb1cd4978ad8157f22ad1e0971e13a023e62e3e9) | 6384829 |
+| Attestation | [`b5f760f5…fa1cb`](https://stellar.expert/explorer/testnet/tx/b5f760f548e8471e37b5b8c56a12b1e88897b99a52dc311190e31ed10cefa1cb) | 6384826 |
+| Tranche (27 XLM) | [`69d7fe12…e3e9`](https://stellar.expert/explorer/testnet/tx/69d7fe1218794846bede9236bb1cd4978ad8157f22ad1e0971e13a023e62e3e9) | 6384829 |
 
-Reproduce anytime: `npm run stellar:demo` (fresh ephemeral accounts, fresh
-txs) or click through the Stellar tab in the app.
+Reproduce: `npm run stellar:demo` (fictional demo data, fresh ephemeral
+accounts) or use the Stellar tab with your own pack.
 
-## How it maps to each hackathon
+## Roadmap to production
+
+1. ~~Auth provider + sign-in UI~~ — done: Supabase Auth (email/password +
+   magic link), JWKS-verified API tokens.
+2. **Create the Supabase project + deploy** with the env vars in
+   `docs/supabase-setup.md` (replaces the old demo deployment).
+3. **Evidence download endpoint** with signed URLs and per-investor access
+   grants (uploads to the private bucket are done).
+4. **Shareable proof-pack links** for investors (tokenised, revocable,
+   view analytics) instead of copied JSON.
+5. **Document intelligence checks**: OCR + LLM extraction as new engine
+   checks; bank/CAC/platform API checks.
+6. **Payments**: investor tranche in USDC via wallets; founder subscription
+   (Paystack/Flutterwave for NGN) once there's willingness to pay.
+7. **Hardening**: encrypt `sensitiveFields` at rest, rate limiting, audit
+   log export, backups/PITR on the Postgres plan, error tracking.
+8. **Prisma Client runtime** adoption (see deviation note above).
+
+## Current limitations (honest)
+
+- Rules-based scoring over founder-entered figures — a founder can type a
+  figure the document doesn't show; the engine checks consistency, not
+  document truth. OCR/LLM/bank-API checks are the fix, not yet built.
+- Sign-in is built (Supabase Auth) but no production Supabase project
+  exists yet — until it's created and env vars are set, the deployed demo
+  is still the old build.
+- Evidence files can be uploaded but not yet downloaded/viewed in-app.
+- Proof packs are shared as JSON, not yet as investor links.
+- Stellar is testnet-only with ephemeral accounts; no real funds.
+- Single-owner businesses; no team/investor roles yet.
+
+## Decisions
+
+Decided 2026-12-22 ("choose the best"): **Supabase all-in-one** — Postgres +
+Auth + Storage, free tier. Remaining: create the project, set Vercel env
+vars, deploy (checklist in `docs/supabase-setup.md`).
+
+## Demo video & hackathon mapping
+
+▶️ [Earlier demo video](docs/demo/verifi-demo.mp4) (1:53, pre-rebuild UI —
+re-record after the production deploy). Captions:
+[`docs/demo/captions.srt`](docs/demo/captions.srt).
 
 | Hackathon | Deadline | Verifi angle |
 |---|---|---|
-| Stellar Hacks: Full Orbit | 2026-12-29 | Proof-pack attestation + USDC disbursement to verified SMEs on Stellar testnet |
-| Open Agentic Web (Cognizant) | 2027-01-11 | Verifi as a spec-conformant in-browser agent network other sites can call |
-| BNB Chain Privacy | 2027-01-15 | Confidential SME financials (Zama FHE) / selective-disclosure proof packs (Hinkal) |
-| ContextCon: Remember Everything | 2027-01-17 | Meko-powered memory: auditability traces, shared agent memory per SME |
+| Stellar Hacks: Full Orbit | 2026-12-29 | Proof-pack attestation + tranche on Stellar testnet (built) |
+| Open Agentic Web (Cognizant) | 2027-01-11 | Agent network manifest (`public/agent-manifest.json`, draft) |
+| BNB Chain Privacy | 2027-01-15 | Selective-disclosure proof packs / confidential figures |
+| ContextCon: Remember Everything | 2027-01-17 | Persisted memory + audit traces per business |
 
-Full adaptation plan, checklists and open questions: `docs/hackathon-plan.md`.
-
-## Honesty notes
-
-- Demo business and figures are fictional.
-- The scoring engine is a transparent heuristic, not yet an LLM judge — it is
-  deliberately explainable, and every verdict shows its reasons.
-- Stellar transactions are testnet-only with ephemeral, Friendbot-funded
-  accounts — no real funds move. Nothing here submits a hackathon entry or
-  shares real data anywhere.
+Full plan: [`docs/hackathon-plan.md`](docs/hackathon-plan.md).

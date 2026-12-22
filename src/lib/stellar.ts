@@ -11,7 +11,7 @@ import {
   TransactionSource,
 } from '@stellar/stellar-sdk'
 import { attestationHash, attestationPayload, hexToBytes, trancheAmountXlm } from './attestation'
-import { ProofPack } from './types'
+import { ProofPackContent } from '../../shared/domain'
 
 /**
  * Verifi on Stellar (TESTNET ONLY — no real funds, ever, in this demo).
@@ -83,7 +83,7 @@ async function fundWithFriendbot(address: string): Promise<void> {
 }
 
 /** Build (but do not sign/submit) the attestation transaction. Pure — unit-tested. */
-export function buildAttestationTx(source: TransactionSource, pack: ProofPack, packHash: string): Transaction {
+export function buildAttestationTx(source: TransactionSource, pack: ProofPackContent, packHash: string): Transaction {
   const payload = attestationPayload(pack)
   return new TransactionBuilder(source, {
     fee: String(Number(BASE_FEE) * 100), // 0.001 XLM/op — testnet congestion headroom
@@ -160,7 +160,7 @@ async function submitAndConfirm(
  * (testnet only — see header note).
  */
 export async function anchorProofPack(
-  pack: ProofPack,
+  pack: ProofPackContent,
   onProgress: Progress = () => {},
   secret?: string,
 ): Promise<AttestationResult> {
@@ -202,7 +202,7 @@ export async function anchorProofPack(
  * handling to the caller: throws if the score is below the tranche floor.
  */
 export async function releaseTranche(
-  pack: ProofPack,
+  pack: ProofPackContent,
   onProgress: Progress = () => {},
 ): Promise<DisbursementResult> {
   const amountXlm = trancheAmountXlm(pack.trustScore)
