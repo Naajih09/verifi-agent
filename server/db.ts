@@ -122,7 +122,22 @@ async function createSqliteDb(databaseUrl: string | undefined): Promise<SqlDb> {
   }
 }
 
-async function createPostgresDb(databaseUrl: string): Promise<SqlDb> {
+
+/** Strip Prisma-only query params (pgbouncer, connection_limit) that `pg`
+ *  would forward to the server and choke on. */
+function sanitizePgUrl(raw: string): string {
+  try {
+    const u = new URL(raw)
+    u.searchParams.delete('pgbouncer')
+    u.searchParams.delete('connection_limit')
+    return u.toString()
+  } catch {
+    return raw
+  }
+}
+
+async function createPostgresDb(rawUrl: string): Promise<SqlDb> {
+  const databaseUrl = sanitizePgUrl(rawUrl)
   const { default: pg } = await import('pg')
   const pool = new pg.Pool({
     connectionString: databaseUrl,

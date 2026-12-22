@@ -171,12 +171,14 @@ export async function handleApiRequest(
     if (route.length === 1 && route[0] === 'health' && method === 'GET') {
       // Health must answer even if the database is unreachable.
       let dbStatus: string
+      let dbError: string | undefined
       try {
         dbStatus = (await getDb()).dialect
-      } catch {
+      } catch (e) {
         dbStatus = 'unavailable'
+        dbError = String((e as Error)?.message ?? e).replace(/postgres(ql)?:\/\/\S+/g, '[url]').slice(0, 200)
       }
-      return { status: 200, body: { ok: true, db: dbStatus, engine: ENGINE_VERSION } }
+      return { status: 200, body: { ok: true, db: dbStatus, ...(dbError ? { dbError } : {}), engine: ENGINE_VERSION } }
     }
 
     const db = await getDb()
