@@ -12,6 +12,12 @@ production foundation that also serves the Jan 2027 hackathon season (see
 [`docs/hackathon-plan.md`](docs/hackathon-plan.md)), not a demo that dies after
 judging.
 
+**Live demo: <https://verifi-agent.vercel.app>** — deployed 2026-12-22 on
+Vercel (project `verifi-agent`) with Supabase Postgres + Auth + private
+evidence Storage. Sign-up is instant (email confirmation currently off, see
+Limitations); `GET /api/health` returns
+`{"ok":true,"db":"postgres","engine":"rules-v2"}`.
+
 > **Honest labelling:** the verification engine today is **rules-based and
 > deterministic** — transparent checks over structured claim/evidence fields,
 > every score decomposed into points with plain-language reasons. It is not
@@ -39,7 +45,7 @@ Optional, explicit demo data (fictional, clearly labelled `isDemo`):
 
 ```bash
 npm run seed:demo    # creates "Kano Fresh Foods Ltd (demo)" — never automatic
-npm test             # engine, API+DB, Supabase auth, storage, Stellar: engine, API+DB integration, auth, storage, Stellar
+npm test             # engine, API+DB integration, auth, storage, Stellar (33/33 passing, 2026-12-22)
 npm run build        # typecheck + production build
 npm run stellar:demo # anchor demo pack + release tranche on Stellar testnet (CLI)
 ```
@@ -181,11 +187,18 @@ idempotently on first connect (`server/db.ts`), file at `.data/verifi.db`
 Production uses **Supabase Postgres** (chosen 2026-12-22, all-in-one with
 Auth + Storage — full runbook in
 [`docs/supabase-setup.md`](docs/supabase-setup.md)) through the same
-repository code. Run
-[`supabase/migrations/20261222000001_verifi_init.sql`](supabase/migrations/20261222000001_verifi_init.sql)
-in the SQL editor (tables + RLS), and set `DATABASE_URL` to the
-**transaction-pooler** URI (port 6543). The runtime also creates tables
-idempotently on first connect, mirroring `prisma/schema.prisma` exactly.
+repository code. The live project is **`verifi`** (ref
+`rqdfxfvbinkrftrocrhg`, eu-west-3): both migrations in
+[`supabase/migrations/`](supabase/migrations/) have been run (tables + RLS;
+private `evidence` bucket + per-user policies). The Vercel Supabase
+integration provisions `POSTGRES_*` env vars, and the app resolves its
+connection string as `POSTGRES_PRISMA_URL || POSTGRES_URL ||
+SUPABASE_DB_URL || DATABASE_URL` — integration vars first, so a stale
+manually-set `DATABASE_URL` can't shadow them. `sslmode` is stripped from
+the URL and the `pg` Pool connects with `ssl: { rejectUnauthorized: false }`
+(the pooler presents a cert chain Node won't verify by default). The
+runtime also creates tables idempotently on first connect, mirroring
+`prisma/schema.prisma` exactly.
 
 For managed schema evolution, Prisma is the canonical tooling:
 
@@ -211,6 +224,9 @@ Supabase Auth, mobile-first sign-in UI (`src/components/AuthScreen.tsx`):
 email+password, create account, and magic link. The workspace only opens
 for a signed-in session; sign-out is in the header. A production build
 without Supabase env shows a configuration error — never fake auth.
+On the live project, **email confirmation is currently off** (Supabase's
+built-in email sender is heavily rate-limited), so sign-up is instant;
+custom SMTP + re-enabling confirmation is on the roadmap.
 
 `server/auth.ts` verifies the Supabase access token on every API request:
 
@@ -243,23 +259,29 @@ metadata.
 
 ## Deploy (Vercel + Supabase, free-tier friendly)
 
-Full runbook: [`docs/supabase-setup.md`](docs/supabase-setup.md). Short
-version — not deployed yet, pending Supabase project creation:
+Full runbook: [`docs/supabase-setup.md`](docs/supabase-setup.md). **Live
+since 2026-12-22 at <https://verifi-agent.vercel.app>** — Vercel project
+`verifi-agent` (team `naajih`, under biznaajih@gmail.com); pushes to `main`
+auto-deploy. How it was deployed:
 
-1. Create the Supabase project; run both `supabase/migrations/*.sql` files
-   (tables + RLS; private `evidence` bucket + policies).
+1. Created the Supabase project `verifi` (ref `rqdfxfvbinkrftrocrhg`,
+   eu-west-3); ran both `supabase/migrations/*.sql` files (tables + RLS;
+   private `evidence` bucket + policies).
 2. Authentication → URL Configuration: Site URL
    `https://verifi-agent.vercel.app`, redirect allowlist
-   `https://verifi-agent.vercel.app/**`.
-3. Set Vercel env vars: `DATABASE_URL` (transaction pooler, 6543;
-   `POSTGRES_PRISMA_URL`/`POSTGRES_URL`/`SUPABASE_DB_URL` from the Vercel
-   Supabase integration are accepted as fallbacks),
-   `AUTH_MODE=supabase`, `SUPABASE_URL`, `STORAGE_PROVIDER=supabase`,
-   `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
-   (+ `SUPABASE_JWT_SECRET` only for legacy HS256 projects).
-4. Deploy (repo already imported; pushes to `main` auto-deploy once pushed).
-   Verify `GET /api/health` returns `{"ok":true,"db":"postgres",…}`, sign
-   up, and walk the checklist in the setup doc.
+   `https://verifi-agent.vercel.app/**`. Email confirmation turned off for
+   now (built-in email rate limit; custom SMTP + re-enable is roadmap).
+3. Connected the Vercel Supabase integration, which provisions the
+   `POSTGRES_*` env vars; set `AUTH_MODE=supabase`, `SUPABASE_URL`,
+   `STORAGE_PROVIDER=supabase`, `VITE_SUPABASE_URL`,
+   `VITE_SUPABASE_ANON_KEY` (+ `SUPABASE_JWT_SECRET` only for legacy HS256
+   projects). Connection-string precedence in `server/db.ts`:
+   `POSTGRES_PRISMA_URL || POSTGRES_URL || SUPABASE_DB_URL || DATABASE_URL`
+   (integration first — an older manually-set `DATABASE_URL` is stale and
+   intentionally shadowed).
+4. Verified live: `GET /api/health` →
+   `{"ok":true,"db":"postgres","engine":"rules-v2"}` and instant sign-up
+   against the production project. Tests 33/33, production build clean.
 
 ## Stellar integration (testnet)
 
@@ -296,8 +318,10 @@ accounts) or use the Stellar tab with your own pack.
 
 1. ~~Auth provider + sign-in UI~~ — done: Supabase Auth (email/password +
    magic link), JWKS-verified API tokens.
-2. **Create the Supabase project + deploy** with the env vars in
-   `docs/supabase-setup.md` (replaces the old demo deployment).
+2. ~~Create the Supabase project + deploy~~ — done 2026-12-22: project
+   `verifi` (eu-west-3), migrations + RLS applied, live at
+   <https://verifi-agent.vercel.app>. Remaining from this item: custom SMTP
+   so email confirmation can be re-enabled.
 3. **Evidence download endpoint** with signed URLs and per-investor access
    grants (uploads to the private bucket are done).
 4. **Shareable proof-pack links** for investors (tokenised, revocable,
@@ -315,10 +339,13 @@ accounts) or use the Stellar tab with your own pack.
 - Rules-based scoring over founder-entered figures — a founder can type a
   figure the document doesn't show; the engine checks consistency, not
   document truth. OCR/LLM/bank-API checks are the fix, not yet built.
-- Sign-in is built (Supabase Auth) but no production Supabase project
-  exists yet — until it's created and env vars are set, the deployed demo
-  is still the old build.
-- Evidence files can be uploaded but not yet downloaded/viewed in-app.
+- Deployed and live, but **no real users yet** — the production database
+  starts empty and traction is still to be earned.
+- Email confirmation is off (built-in Supabase email rate limit), so
+  sign-up is instant but unverified until custom SMTP lands and
+  confirmation is re-enabled.
+- Evidence files can be uploaded to the private bucket but not yet
+  downloaded/viewed in-app.
 - Proof packs are shared as JSON, not yet as investor links.
 - Stellar is testnet-only with ephemeral accounts; no real funds.
 - Single-owner businesses; no team/investor roles yet.
@@ -326,13 +353,18 @@ accounts) or use the Stellar tab with your own pack.
 ## Decisions
 
 Decided 2026-12-22 ("choose the best"): **Supabase all-in-one** — Postgres +
-Auth + Storage, free tier. Remaining: create the project, set Vercel env
-vars, deploy (checklist in `docs/supabase-setup.md`).
+Auth + Storage, free tier. Done the same day: project `verifi` created
+(eu-west-3), migrations + RLS applied, Vercel env wired via the Supabase
+integration, deployed to <https://verifi-agent.vercel.app> (runbook in
+`docs/supabase-setup.md`).
 
 ## Demo video & hackathon mapping
 
-▶️ [Earlier demo video](docs/demo/verifi-demo.mp4) (1:53, pre-rebuild UI —
-re-record after the production deploy). Captions:
+▶️ Current-UI demo: v2 re-record in progress, landing at
+`docs/demo/verifi-demo-v2.mp4` (recorded against the live production
+deploy). Until it lands, the
+[earlier demo video](docs/demo/verifi-demo.mp4) (1:53) shows the flow but
+with the **pre-rebuild UI**. Captions:
 [`docs/demo/captions.srt`](docs/demo/captions.srt).
 
 | Hackathon | Deadline | Verifi angle |

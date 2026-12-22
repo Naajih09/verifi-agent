@@ -5,6 +5,16 @@ data, Supabase Auth for sign-in, Supabase Storage for evidence files.
 Everything below is a one-time setup; after it, deploys are just Vercel env
 vars. No real keys exist in this repo — fill them from the dashboard.
 
+> **Status: done 2026-12-22.** Project `verifi` (ref
+> `rqdfxfvbinkrftrocrhg`, eu-west-3) exists with both migrations run, RLS
+> on, and the private `evidence` bucket; live at
+> <https://verifi-agent.vercel.app> (`GET /api/health` →
+> `{"ok":true,"db":"postgres","engine":"rules-v2"}`). The Vercel Supabase
+> integration provisions `POSTGRES_*` vars and the app prefers them over
+> `DATABASE_URL` (see §6). Email confirmation is currently **off** (built-in
+> email rate limit) — custom SMTP + re-enable is the remaining item. The
+> steps below remain as the rebuild-from-scratch runbook.
+
 ## 1. Create the project
 
 1. supabase.com → **New project** (org: NaajihBiz, name: `verifi`,
@@ -45,9 +55,11 @@ Both files are idempotent (safe to re-run). Equivalent CLI route:
 
 Dashboard → **Authentication**:
 
-- **Providers → Email**: enabled (default). Decide on **Confirm email**:
-  ON is safer (sign-up then requires clicking the confirmation link; the UI
-  handles both). Magic links work either way.
+- **Providers → Email**: enabled (default). **Confirm email** is currently
+  **off** on the live project (Supabase's built-in email sender is heavily
+  rate-limited, so sign-up is instant); ON is safer and the UI handles
+  both — re-enable once custom SMTP is configured. Magic links work either
+  way.
 - **URL Configuration**:
   - Site URL: `https://verifi-agent.vercel.app` (update when a custom
     domain lands).
@@ -90,7 +102,8 @@ The verified `sub` is stored as `users.authSubject` with
 
 | Variable | Value | Notes |
 |---|---|---|
-| `DATABASE_URL` | Transaction-pooler URI (port 6543) | `postgresql://postgres.<ref>:<db-password>@aws-…pooler.supabase.com:6543/postgres` |
+| `POSTGRES_PRISMA_URL` / `POSTGRES_URL` | provisioned by the Vercel Supabase integration | **preferred** — the app resolves `POSTGRES_PRISMA_URL \|\| POSTGRES_URL \|\| SUPABASE_DB_URL \|\| DATABASE_URL` (`server/db.ts`), integration first so a stale manual `DATABASE_URL` can't shadow it |
+| `DATABASE_URL` | Transaction-pooler URI (port 6543) | fallback only: `postgresql://postgres.<ref>:<db-password>@aws-…pooler.supabase.com:6543/postgres`. `sslmode` is stripped from the URL; the `pg` Pool uses `ssl: { rejectUnauthorized: false }` |
 | `AUTH_MODE` | `supabase` | |
 | `SUPABASE_URL` | `https://<project-ref>.supabase.co` | server-side JWT issuer/JWKS |
 | `SUPABASE_JWT_SECRET` | legacy JWT secret | **only** for HS256 projects; omit otherwise |
@@ -120,11 +133,13 @@ redirect allowlist (§3).
 
 ## 7. Go-live checklist
 
-- [ ] Project created; DB password saved
-- [ ] Both migrations run (tables + RLS; bucket + 4 policies)
-- [ ] Auth: Email provider on, Site URL + redirect URLs set
-- [ ] Vercel env vars set (table above), then redeploy
-- [ ] Sign up with a real email → confirm → empty-state onboarding appears
+- [x] Project created (`verifi`, eu-west-3); DB password saved
+- [x] Both migrations run (tables + RLS; private `evidence` bucket)
+- [x] Auth: Email provider on, Site URL + redirect URLs set (confirmation
+      currently off — see §3)
+- [x] Vercel env vars set via Supabase integration, deployed; health check
+      returns `{"ok":true,"db":"postgres","engine":"rules-v2"}`
+- [ ] Sign up with a real email → empty-state onboarding appears
 - [ ] Create business → add claim → upload evidence file (check it lands in
       Storage → evidence → `users/<uid>/…`) → run verification → proof pack
 - [ ] Sign out / sign in again (password and magic link) → data still there
