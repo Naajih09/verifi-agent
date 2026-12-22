@@ -9,6 +9,7 @@ import {
   trustScore,
 } from './lib/agent'
 import { seedClaims, seedEvidence, seedMemory, seedProfile } from './lib/seed'
+import StellarPanel from './components/StellarPanel'
 import {
   Claim,
   ClaimAssessment,
@@ -19,7 +20,7 @@ import {
   Verdict,
 } from './lib/types'
 
-type Tab = 'overview' | 'claims' | 'memory' | 'pack'
+type Tab = 'overview' | 'claims' | 'memory' | 'pack' | 'stellar'
 
 const VERDICT_STYLE: Record<Verdict, string> = {
   verified: 'bg-emerald-100 text-emerald-800',
@@ -146,6 +147,7 @@ export default function App() {
                 ['claims', 'Claims & evidence'],
                 ['memory', 'Agent memory'],
                 ['pack', 'Investor proof pack'],
+                ['stellar', 'Stellar ⚓'],
               ] as Array<[Tab, string]>
             ).map(([key, label]) => (
               <button
@@ -371,6 +373,8 @@ export default function App() {
             </section>
           </div>
         )}
+
+        {tab === 'stellar' && <StellarPanel pack={pack} />}
 
         <footer className="mt-8 text-center text-xs text-slate-400">
           Verifi MVP — demo data is fictional. Agent logic runs locally; see README for production seams

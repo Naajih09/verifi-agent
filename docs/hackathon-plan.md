@@ -27,15 +27,23 @@ Stellar** (Stellar only as a thin slice, deadline is brutal).
   Market fit 25, Code quality 20. No required theme; must run on Stellar
   testnet/mainnet with contract IDs/tx hashes. Public open-source repo +
   README; demo video optional (do one anyway).
-- ⚠️ Registration still needs Naajih's answers: joined Stellar Hacks Telegram?
-  + handle. Rules page was blocked (405) — verify eligibility/team rules.
-- **Adaptation (thin slice):** anchor proof-pack fingerprint as a Stellar
-  testnet attestation (memo/hash) + demo investor disbursement in testnet
-  USDC to a "verified" SME wallet once trust score ≥ threshold. Reuse this
-  repo's core; add `stellar/` module + tx hashes in README.
-- Checklist: [ ] Naajih Telegram answer [ ] testnet account + attestation tx
-  [ ] USDC disbursement tx [ ] README with IDs/hashes [ ] short demo video
-  [ ] submit on DoraHacks
+- Registration: Naajih joined the Stellar Hacks Telegram group 2026-12-22;
+  DoraHacks registration being completed separately. Rules page was blocked
+  (405) — verify eligibility/team rules before submitting.
+- **Adaptation (BUILT 2026-12-22):** proof-pack SHA-256 attestation anchored
+  on Stellar testnet (memo hash + `manageData` fingerprint/score) and a
+  proof-based tranche disbursement (testnet XLM, amount ∝ trust score,
+  memo-bound to the attestation hash). In-app Stellar tab + CLI
+  (`npm run stellar:demo`); ephemeral Friendbot-funded accounts, no secrets
+  stored. Verified txs: attestation
+  `b5f760f548e8471e37b5b8c56a12b1e88897b99a52dc311190e31ed10cefa1cb`
+  (ledger 6384826), tranche 27 XLM
+  `69d7fe1218794846bede9236bb1cd4978ad8157f22ad1e0971e13a023e62e3e9`
+  (ledger 6384829). USDC variant = same payment op + issued asset/trustline
+  (documented, not built — XLM keeps the demo one-click).
+- Checklist: [x] Naajih Telegram join [x] attestation tx [x] disbursement tx
+  [x] README with hashes [ ] push to GitHub [ ] short demo video
+  [ ] submit on DoraHacks by 2026-12-29 21:00 WAT
 
 ## 2. Open Agentic Web Challenge (Cognizant/Devpost) — due 2027-01-11 08:00 PT (17:00 WAT)
 

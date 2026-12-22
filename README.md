@@ -36,14 +36,18 @@ books) exposes exactly the private data founders shouldn't have to hand out.
    alteration is detectable.
 6. **Nudges** — the agent tells the founder the next best action to raise
    their trust score ("growth claim has no evidence — add Q3 vs Q4 figures").
+7. **Stellar attestation + tranche** — the proof pack's SHA-256 hash is
+   anchored on Stellar testnet, and an investor tranche is released in
+   proportion to the verified trust score (see below).
 
 ## Run it
 
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # agent-engine unit tests
+npm test         # agent-engine + Stellar attestation unit tests
 npm run build    # production build
+npm run stellar:demo   # anchor demo pack + release tranche on Stellar testnet (CLI)
 ```
 
 No API keys needed: the demo agent engine (`src/lib/agent.ts`) is local and
@@ -57,7 +61,11 @@ src/lib/types.ts   Domain model: claims, evidence, verdicts, memory, proof pack
 src/lib/agent.ts   Agent engine: assessClaim, trustScore, buildProofPack,
                    diffMemory, nextActions, fingerprint
 src/lib/seed.ts    Fictional demo SME ("Kano Fresh Foods Ltd")
-src/App.tsx        UI: Overview / Claims & evidence / Agent memory / Proof pack
+src/lib/attestation.ts  Canonical attestation payload, SHA-256, tranche math
+src/lib/stellar.ts Stellar testnet: anchor proof pack, release tranche
+src/components/StellarPanel.tsx  Stellar tab UI (SDK lazy-loaded on click)
+scripts/stellar-demo.ts  CLI version of the Stellar demo
+src/App.tsx        UI: Overview / Claims & evidence / Agent memory / Proof pack / Stellar
 public/agent-manifest.json   Draft agent-network manifest (see plan)
 ```
 
@@ -67,8 +75,47 @@ public/agent-manifest.json   Draft agent-network manifest (see plan)
 |---|---|
 | Deterministic scoring over structured fields | LLM judge reading evidence documents (OCR + reasoning), same verdict schema |
 | `localStorage` memory | Context/memory store with shared memory, decision traces, versioned artifacts (Meko datapack per SME) |
-| FNV fingerprint | SHA-256 pack hash anchored on-chain; ZK/FHE threshold proofs ("revenue ≥ X" without revealing X) |
+| FNV fingerprint + SHA-256 attestation anchored on Stellar testnet | Same anchor on mainnet / Soroban registry contract; ZK/FHE threshold proofs ("revenue ≥ X" without revealing X) |
 | Single-page app | Browser-run multi-agent network (front agent + claim-extractor, evidence-checker, memory-keeper, proof-pack) discoverable by other agentic sites |
+
+## Stellar integration (Stellar Hacks: Full Orbit)
+
+**Proof, anchored. Funds, released by proof.** The **Stellar ⚓** tab does two
+real Stellar testnet transactions — no mock, no backend:
+
+1. **Attestation** — the proof pack is reduced to a privacy-minimal payload
+   (business name, trust score, per-claim verdicts/scores, pack fingerprint —
+   *no* evidence titles, *no* sensitive fields), canonicalised and hashed
+   with SHA-256. The hash is anchored as the **memo hash** of a testnet
+   transaction that also writes `verifi:proof` (fingerprint) and
+   `verifi:score` (trust score) as `manageData` entries. Anyone holding the
+   pack can recompute the hash and verify it against the chain; the chain
+   itself reveals nothing private. If evidence changes after anchoring, the
+   UI flags the anchored pack as stale.
+2. **Proof-based tranche** — an investor commits up to 100 XLM (testnet);
+   the agent releases a share proportional to the verified trust score
+   (below 20/100, nothing moves). The payment's memo hash is the same
+   attestation hash, permanently binding the money to the exact proof that
+   justified it. Add evidence for the unsupported growth claim and watch the
+   releasable tranche grow.
+
+Demo accounts are **ephemeral testnet keypairs generated in the browser** and
+funded by Friendbot; secrets live only in memory and are never stored, logged
+or committed. Production would sign with founder/investor wallets (e.g.
+Freighter) and settle in USDC — the same payment operation with an issued
+asset and a trustline. To anchor from your own *testnet* account in the CLI
+demo, set `STELLAR_SECRET` in your environment (never commit it; never put a
+mainnet secret in a frontend).
+
+### Verified testnet transactions (2026-12-22, demo pack, trust score 27/100)
+
+| Action | Tx | Ledger |
+|---|---|---|
+| Attestation (memo hash `03d9ca8b…48f65`, `verifi:proof=vrf_27649b82a80ee710`, `verifi:score=27`) | [`b5f760f5…fa1cb`](https://stellar.expert/explorer/testnet/tx/b5f760f548e8471e37b5b8c56a12b1e88897b99a52dc311190e31ed10cefa1cb) | 6384826 |
+| Tranche release (27 testnet XLM investor → SME, same memo hash) | [`69d7fe12…e3e9`](https://stellar.expert/explorer/testnet/tx/69d7fe1218794846bede9236bb1cd4978ad8157f22ad1e0971e13a023e62e3e9) | 6384829 |
+
+Reproduce anytime: `npm run stellar:demo` (fresh ephemeral accounts, fresh
+txs) or click through the Stellar tab in the app.
 
 ## How it maps to each hackathon
 
@@ -86,4 +133,6 @@ Full adaptation plan, checklists and open questions: `docs/hackathon-plan.md`.
 - Demo business and figures are fictional.
 - The scoring engine is a transparent heuristic, not yet an LLM judge — it is
   deliberately explainable, and every verdict shows its reasons.
-- Nothing here submits, pays, or shares real data anywhere.
+- Stellar transactions are testnet-only with ephemeral, Friendbot-funded
+  accounts — no real funds move. Nothing here submits a hackathon entry or
+  shares real data anywhere.

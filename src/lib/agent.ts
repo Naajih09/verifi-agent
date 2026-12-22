@@ -196,7 +196,6 @@ export function buildProofPack(
     if (reveal[k]) revealedFields[k] = v
   }
   const core = {
-    generatedAt: now.toISOString(),
     business: {
       name: profile.name,
       sector: profile.sector,
@@ -209,7 +208,10 @@ export function buildProofPack(
     claims: packClaims,
     revealedFields,
   }
-  return { ...core, fingerprint: fingerprint(JSON.stringify(core)) }
+  // Fingerprint covers pack content only (not generatedAt), so regenerating
+  // an unchanged pack yields the same fingerprint — required for the Stellar
+  // attestation hash to stay stable and verifiable.
+  return { ...core, generatedAt: now.toISOString(), fingerprint: fingerprint(JSON.stringify(core)) }
 }
 
 /**
