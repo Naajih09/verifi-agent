@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { BusinessWorkspaceDto } from '../../shared/domain'
-import { api } from '../lib/api'
-import { ghostBtn, Mutate, primaryBtn, VERDICT_STYLE } from './ui'
+import { BusinessWorkspaceDto } from '../../shared/domain.js'
+import { api } from '../lib/api.js'
+import { ghostBtn, Mutate, primaryBtn, VERDICT_STYLE } from './ui.js'
 
 export default function PackTab(props: {
   ws: BusinessWorkspaceDto

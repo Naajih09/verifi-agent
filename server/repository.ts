@@ -10,8 +10,8 @@ import {
   ProofPackContent,
   ProofPackDto,
   VerificationDto,
-} from '../shared/domain'
-import { SqlDb } from './db'
+} from '../shared/domain.js'
+import { SqlDb } from './db.js'
 
 /**
  * Repository: all persistence for Verifi behind one interface-shaped module.

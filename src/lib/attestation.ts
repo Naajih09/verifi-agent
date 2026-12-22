@@ -1,4 +1,4 @@
-import { ProofPackContent } from '../../shared/domain'
+import { ProofPackContent } from '../../shared/domain.js'
 
 /**
  * Proof-pack attestation payload + hashing (pure logic, no network).

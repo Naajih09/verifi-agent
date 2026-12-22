@@ -10,8 +10,8 @@ import {
   TransactionBuilder,
   TransactionSource,
 } from '@stellar/stellar-sdk'
-import { attestationHash, attestationPayload, hexToBytes, trancheAmountXlm } from './attestation'
-import { ProofPackContent } from '../../shared/domain'
+import { attestationHash, attestationPayload, hexToBytes, trancheAmountXlm } from './attestation.js'
+import { ProofPackContent } from '../../shared/domain.js'
 
 /**
  * Verifi on Stellar (TESTNET ONLY — no real funds, ever, in this demo).

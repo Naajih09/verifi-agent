@@ -11,10 +11,10 @@
  * Friendbot. Optionally set STELLAR_SECRET to anchor from your own TESTNET
  * account instead — never commit a secret, never use a mainnet secret.
  */
-import { demoBusiness, demoClaims, demoEvidence } from '../prisma/demo-data'
-import { EngineClaim, EngineEvidence } from '../server/verification/checks'
-import { assessBusiness, buildProofPackContent } from '../server/verification/engine'
-import { anchorProofPack, releaseTranche } from '../src/lib/stellar'
+import { demoBusiness, demoClaims, demoEvidence } from '../prisma/demo-data.js'
+import { EngineClaim, EngineEvidence } from '../server/verification/checks.js'
+import { assessBusiness, buildProofPackContent } from '../server/verification/engine.js'
+import { anchorProofPack, releaseTranche } from '../src/lib/stellar.js'
 
 const claims: EngineClaim[] = demoClaims.map((c) => ({
   id: c.key,

@@ -1,4 +1,4 @@
-import { BusinessWorkspaceDto, Verdict } from '../../shared/domain'
+import { BusinessWorkspaceDto, Verdict } from '../../shared/domain.js'
 
 /** Shared mobile-first UI tokens: ≥44px touch targets, 16px inputs (no iOS zoom). */
 export const inputCls =

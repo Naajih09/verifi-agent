@@ -4,8 +4,8 @@ import {
   ClaimCategory,
   EvidenceKind,
   ProofPackDto,
-} from '../../shared/domain'
-import { supabase } from './supabase'
+} from '../../shared/domain.js'
+import { supabase } from './supabase.js'
 
 /**
  * Typed client for the Verifi API. The server/database is the source of

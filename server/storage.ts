@@ -1,7 +1,7 @@
 import { createHash, createHmac, randomUUID } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { HttpError } from './auth'
+import { HttpError } from './auth.js'
 
 /**
  * Evidence file storage abstraction.

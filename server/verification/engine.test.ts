@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { demoBusiness, demoClaims, demoEvidence } from '../../prisma/demo-data'
-import { EngineClaim, EngineEvidence } from './checks'
+import { demoBusiness, demoClaims, demoEvidence } from '../../prisma/demo-data.js'
+import { EngineClaim, EngineEvidence } from './checks.js'
 import {
   assessBusiness,
   assessClaim,
@@ -8,7 +8,7 @@ import {
   diffRuns,
   fingerprint,
   trustScore,
-} from './engine'
+} from './engine.js'
 
 const NOW = new Date('2026-12-22')
 

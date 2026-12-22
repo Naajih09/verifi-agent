@@ -1,7 +1,7 @@
 import { defineConfig, Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { handleHttp } from './server/http'
+import { handleHttp } from './server/http.js'
 
 /**
  * Local dev: serve /api/* through the same router the Vercel serverless

@@ -9,9 +9,9 @@ import {
   EvidenceKind,
   formatValue,
   labelKind,
-} from '../../shared/domain'
-import { api } from '../lib/api'
-import { darkBtn, ghostBtn, inputCls, labelCls, Mutate, primaryBtn, VERDICT_STYLE } from './ui'
+} from '../../shared/domain.js'
+import { api } from '../lib/api.js'
+import { darkBtn, ghostBtn, inputCls, labelCls, Mutate, primaryBtn, VERDICT_STYLE } from './ui.js'
 
 export default function ClaimsTab(props: {
   ws: BusinessWorkspaceDto

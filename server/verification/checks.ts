@@ -5,7 +5,7 @@ import {
   EVIDENCE_STRENGTH,
   formatValue,
   labelKind,
-} from '../../shared/domain'
+} from '../../shared/domain.js'
 
 /**
  * Pluggable evidence checks for the rules-based verification engine.

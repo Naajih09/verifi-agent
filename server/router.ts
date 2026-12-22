@@ -3,10 +3,10 @@ import {
   BusinessWorkspaceDto,
   CLAIM_CATEGORIES,
   EVIDENCE_KINDS,
-} from '../shared/domain'
-import { getCurrentUser, HttpError } from './auth'
-import { getDb, SqlDb } from './db'
-import * as repo from './repository'
+} from '../shared/domain.js'
+import { getCurrentUser, HttpError } from './auth.js'
+import { getDb, SqlDb } from './db.js'
+import * as repo from './repository.js'
 import {
   MAX_UPLOAD_BYTES,
   newFileKey,
@@ -14,7 +14,7 @@ import {
   presignUpload,
   storageProvider,
   storeLocalFile,
-} from './storage'
+} from './storage.js'
 import {
   assessBusiness,
   buildProofPackContent,
@@ -22,8 +22,8 @@ import {
   ENGINE_VERSION,
   nextActions,
   trustScore,
-} from './verification/engine'
-import { EngineClaim, EngineEvidence } from './verification/checks'
+} from './verification/engine.js'
+import { EngineClaim, EngineEvidence } from './verification/checks.js'
 
 /**
  * Framework-agnostic API router. The same handler serves:
@@ -164,14 +164,22 @@ export async function handleApiRequest(
   headers: Record<string, string | string[] | undefined> = {},
 ): Promise<ApiResponse> {
   try {
-    const db = await getDb()
     const seg = pathname.split('/').filter(Boolean) // ['api', ...]
     if (seg[0] !== 'api') throw new HttpError(404, 'Not found')
     const route = seg.slice(1)
 
     if (route.length === 1 && route[0] === 'health' && method === 'GET') {
-      return { status: 200, body: { ok: true, db: db.dialect, engine: ENGINE_VERSION } }
+      // Health must answer even if the database is unreachable.
+      let dbStatus: string
+      try {
+        dbStatus = (await getDb()).dialect
+      } catch {
+        dbStatus = 'unavailable'
+      }
+      return { status: 200, body: { ok: true, db: dbStatus, engine: ENGINE_VERSION } }
     }
+
+    const db = await getDb()
 
     const user = await getCurrentUser(db, headers)
 

@@ -5,8 +5,8 @@ import {
   jwtVerify,
   type JWTPayload,
 } from 'jose'
-import { SqlDb } from './db'
-import { upsertUser, UserRow } from './repository'
+import { SqlDb } from './db.js'
+import { upsertUser, UserRow } from './repository.js'
 
 /**
  * Auth — Supabase Auth in production, explicit dev mode locally. No fake auth.

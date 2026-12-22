@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { handleApiRequest } from './router'
+import { handleApiRequest } from './router.js'
 
 /**
  * Node/Vercel HTTP adapter for the framework-agnostic router.
@@ -47,13 +47,18 @@ export async function handleHttp(req: Req, res: Res): Promise<void> {
   } catch {
     return send(res, 413, { error: 'Request body too large' })
   }
-  const result = await handleApiRequest(
-    req.method ?? 'GET',
-    url.pathname,
-    body,
-    req.headers as Record<string, string | string[] | undefined>,
-  )
-  send(res, result.status, result.body)
+  try {
+    const result = await handleApiRequest(
+      req.method ?? 'GET',
+      url.pathname,
+      body,
+      req.headers as Record<string, string | string[] | undefined>,
+    )
+    send(res, result.status, result.body)
+  } catch (err) {
+    console.error('Unhandled API error', err)
+    send(res, 500, { error: 'Internal server error' })
+  }
 }
 
 function send(res: Res, status: number, body: unknown): void {

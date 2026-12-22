@@ -7,9 +7,9 @@
  * first screen is the real create-business flow. Re-running replaces the
  * previous demo business. Never run this against a production database.
  */
-import { getDb } from '../server/db'
-import * as repo from '../server/repository'
-import { demoBusiness, demoClaims, demoEvidence } from './demo-data'
+import { getDb } from '../server/db.js'
+import * as repo from '../server/repository.js'
+import { demoBusiness, demoClaims, demoEvidence } from './demo-data.js'
 
 const db = await getDb()
 const user = await repo.upsertUser(db, {

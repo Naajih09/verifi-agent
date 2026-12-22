@@ -1,6 +1,6 @@
 import { FormEvent, useState } from 'react'
-import { supabase } from '../lib/supabase'
-import { ghostBtn, inputCls, labelCls, primaryBtn } from './ui'
+import { supabase } from '../lib/supabase.js'
+import { ghostBtn, inputCls, labelCls, primaryBtn } from './ui.js'
 
 /**
  * Sign-in / sign-up (Supabase Auth), mobile-first: single column, 16px

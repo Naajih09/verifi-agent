@@ -3,12 +3,12 @@ import {
   BusinessDto,
   BusinessWorkspaceDto,
   ClaimAssessment,
-} from '../shared/domain'
-import AuthScreen from './components/AuthScreen'
-import ClaimsTab from './components/ClaimsTab'
-import CreateBusiness from './components/CreateBusiness'
-import PackTab from './components/PackTab'
-import StellarPanel from './components/StellarPanel'
+} from '../shared/domain.js'
+import AuthScreen from './components/AuthScreen.js'
+import ClaimsTab from './components/ClaimsTab.js'
+import CreateBusiness from './components/CreateBusiness.js'
+import PackTab from './components/PackTab.js'
+import StellarPanel from './components/StellarPanel.js'
 import {
   darkBtn,
   inputCls,
@@ -17,9 +17,9 @@ import {
   primaryBtn,
   scoreBarColor,
   VERDICT_STYLE,
-} from './components/ui'
-import { api, ApiError, BusinessInput, setAuthToken } from './lib/api'
-import { devAuthEnabled, supabase, supabaseConfigured, type Session } from './lib/supabase'
+} from './components/ui.js'
+import { api, ApiError, BusinessInput, setAuthToken } from './lib/api.js'
+import { devAuthEnabled, supabase, supabaseConfigured, type Session } from './lib/supabase.js'
 
 /**
  * Verifi web client — mobile-first (designed at 360px, scales up).

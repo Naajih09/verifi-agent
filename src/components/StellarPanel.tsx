@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { ProofPackDto } from '../../shared/domain'
+import { ProofPackDto } from '../../shared/domain.js'
 import {
   attestationHash,
   trancheAmountXlm,
   TRANCHE_FLOOR,
   TRANCHE_MAX_XLM,
-} from '../lib/attestation'
-import { darkBtn, primaryBtn } from './ui'
+} from '../lib/attestation.js'
+import { darkBtn, primaryBtn } from './ui.js'
 
 /**
  * Stellar testnet panel, bound to a persisted proof pack.
@@ -68,7 +68,7 @@ export default function StellarPanel(props: {
     setError('')
     setLog([])
     try {
-      const stellar = await import('../lib/stellar')
+      const stellar = await import('../lib/stellar.js')
       const result = await stellar.anchorProofPack(pack.content, (s) => setLog((l) => [...l, s]))
       await props.onRecord({
         kind: 'anchor',
@@ -90,7 +90,7 @@ export default function StellarPanel(props: {
     setError('')
     setLog([])
     try {
-      const stellar = await import('../lib/stellar')
+      const stellar = await import('../lib/stellar.js')
       const result = await stellar.releaseTranche(pack.content, (s) => setLog((l) => [...l, s]))
       await props.onRecord({
         kind: 'tranche',

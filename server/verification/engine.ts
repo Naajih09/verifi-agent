@@ -3,13 +3,13 @@ import {
   ClaimAssessment,
   ProofPackContent,
   Verdict,
-} from '../../shared/domain'
+} from '../../shared/domain.js'
 import {
   DEFAULT_CHECKS,
   EngineClaim,
   EngineEvidence,
   EvidenceCheck,
-} from './checks'
+} from './checks.js'
 
 /**
  * Verifi verification engine (server-side service).

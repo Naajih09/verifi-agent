@@ -1,6 +1,6 @@
 import { FormEvent, useState } from 'react'
-import { BusinessInput } from '../lib/api'
-import { ghostBtn, inputCls, labelCls, parseSensitive, primaryBtn } from './ui'
+import { BusinessInput } from '../lib/api.js'
+import { ghostBtn, inputCls, labelCls, parseSensitive, primaryBtn } from './ui.js'
 
 /**
  * First-run / create-business flow. The product starts empty — this form is

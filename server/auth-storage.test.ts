@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { exportJWK, generateKeyPair, SignJWT } from 'jose'
-import { verifyJwt, verifySupabaseJwt } from './auth'
-import { newSupabaseFileKey, planSupabaseUpload, presignS3PutUrl } from './storage'
+import { verifyJwt, verifySupabaseJwt } from './auth.js'
+import { newSupabaseFileKey, planSupabaseUpload, presignS3PutUrl } from './storage.js'
 
 const SUPABASE_URL = 'https://testproject.supabase.co'
 const ISSUER = `${SUPABASE_URL}/auth/v1`

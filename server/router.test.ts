@@ -2,9 +2,9 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { BusinessWorkspaceDto } from '../shared/domain'
-import { resetDbForTests } from './db'
-import { handleApiRequest } from './router'
+import { BusinessWorkspaceDto } from '../shared/domain.js'
+import { resetDbForTests } from './db.js'
+import { handleApiRequest } from './router.js'
 
 /**
  * API integration tests against a real (temporary) SQLite database —

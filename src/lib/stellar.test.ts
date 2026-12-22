@@ -1,19 +1,19 @@
 import { Account, Keypair } from '@stellar/stellar-sdk'
 import { describe, expect, it } from 'vitest'
-import { demoBusiness, demoClaims, demoEvidence } from '../../prisma/demo-data'
+import { demoBusiness, demoClaims, demoEvidence } from '../../prisma/demo-data.js'
 import {
   assessBusiness,
   buildProofPackContent,
-} from '../../server/verification/engine'
-import { EngineClaim, EngineEvidence } from '../../server/verification/checks'
+} from '../../server/verification/engine.js'
+import { EngineClaim, EngineEvidence } from '../../server/verification/checks.js'
 import {
   attestationHash,
   attestationPayload,
   canonicalJson,
   sha256Hex,
   trancheAmountXlm,
-} from './attestation'
-import { buildAttestationTx, buildDisbursementTx, explorerTxUrl } from './stellar'
+} from './attestation.js'
+import { buildAttestationTx, buildDisbursementTx, explorerTxUrl } from './stellar.js'
 
 const NOW = new Date('2026-12-22')
 
