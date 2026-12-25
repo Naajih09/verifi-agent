@@ -144,3 +144,27 @@ redirect allowlist (§3).
       Storage → evidence → `users/<uid>/…`) → run verification → proof pack
 - [ ] Sign out / sign in again (password and magic link) → data still there
 - [ ] Second account cannot see the first account's businesses or files
+
+## 8. Email code sign-in + Verifi sender branding (2026-12-25)
+
+The UI "Email code" tab sends a 6-digit OTP (`signInWithOtp` +
+`verifyOtp({ type: 'email' })`, resend cooldown 60s). For the email to
+arrive as **Verifi** (not Biyani — Biyani previously shared this project
+before separating to its own Supabase project on 2026-12-24), set on
+project `verifi` (`rqdfxfvbinkrftrocrhg`) only — never on the Biyani
+project (`sjlgnwfhqobxfrpcxpnq`):
+
+1. **Authentication → Emails → SMTP Settings** (custom SMTP via Resend):
+   Sender name `Verifi`, Sender email `noreply@biyani.com.ng` (only
+   verified domain available; the display name is what users see),
+   host `smtp.resend.com`, port 465, username `resend`, password =
+   Resend API key. If custom SMTP is not wanted, disable it to fall
+   back to Supabase's default sender instead of a Biyani-branded one.
+2. **Authentication → Emails → Magic link or OTP template**:
+   Subject `Your Verifi sign-in code`; body:
+   `<h2>Your Verifi sign-in code</h2><p>Enter this code to sign in to Verifi:</p><p style="font-size:32px;font-weight:bold;letter-spacing:4px">{{ .Token }}</p><p>This code expires shortly and can only be used once. If you didn't request this code, you can safely ignore this email.</p>`
+3. **Authentication → Sign In / Providers → Email**: Email OTP length `6`.
+4. Also brand the **Confirm signup** template subject/body as Verifi.
+5. Test: request a code at https://verifi-agent.vercel.app, confirm the
+   email is from "Verifi", subject as above, contains a 6-digit code,
+   and the code signs in.

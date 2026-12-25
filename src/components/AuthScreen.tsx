@@ -1,19 +1,25 @@
-import { FormEvent, useState } from 'react'
+import { FormEvent, useEffect, useState } from 'react'
+import {
+  isCompleteOtpCode,
+  normalizeOtpCode,
+  OTP_RESEND_COOLDOWN_SECONDS,
+  otpErrorMessage,
+} from '../lib/auth-code.js'
 import { supabase } from '../lib/supabase.js'
 import { ghostBtn, inputCls, labelCls, primaryBtn } from './ui.js'
 
 /**
  * Sign-in / sign-up (Supabase Auth), mobile-first: single column, 16px
  * inputs (no iOS zoom), ≥44px targets, thumb-reachable primary action.
- * Modes: email+password sign-in, create account, magic link.
+ * Modes: email+password sign-in, create account, email code (6-digit OTP).
  */
 
-type Mode = 'signin' | 'signup' | 'magic'
+type Mode = 'signin' | 'signup' | 'code'
 
 const MODES: Array<{ key: Mode; label: string }> = [
   { key: 'signin', label: 'Sign in' },
   { key: 'signup', label: 'Create account' },
-  { key: 'magic', label: 'Magic link' },
+  { key: 'code', label: 'Email code' },
 ]
 
 export default function AuthScreen() {
@@ -24,6 +30,30 @@ export default function AuthScreen() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [code, setCode] = useState('')
+  const [codeSentTo, setCodeSentTo] = useState('')
+  const [cooldown, setCooldown] = useState(0)
+
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000)
+    return () => clearTimeout(t)
+  }, [cooldown])
+
+  async function sendCode() {
+    if (!supabase) return
+    const target = email.trim()
+    const { error } = await supabase.auth.signInWithOtp({
+      email: target,
+      // Keep redirect as fallback if the email template also carries a link.
+      options: { emailRedirectTo: window.location.origin },
+    })
+    if (error) throw error
+    setCodeSentTo(target)
+    setCode('')
+    setCooldown(OTP_RESEND_COOLDOWN_SECONDS)
+    setNotice(`We sent a 6-digit sign-in code to ${target}. Enter it below.`)
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -32,13 +62,21 @@ export default function AuthScreen() {
     setError('')
     setNotice('')
     try {
-      if (mode === 'magic') {
-        const { error } = await supabase.auth.signInWithOtp({
-          email: email.trim(),
-          options: { emailRedirectTo: window.location.origin },
-        })
-        if (error) throw error
-        setNotice('Check your email — we sent you a sign-in link.')
+      if (mode === 'code') {
+        if (!codeSentTo || codeSentTo !== email.trim()) {
+          await sendCode()
+        } else {
+          if (!isCompleteOtpCode(code)) {
+            throw new Error('Enter the full 6-digit code from your email.')
+          }
+          const { error } = await supabase.auth.verifyOtp({
+            email: codeSentTo,
+            token: code,
+            type: 'email',
+          })
+          if (error) throw error
+          // onAuthStateChange in App opens the workspace.
+        }
       } else if (mode === 'signup') {
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
@@ -64,7 +102,7 @@ export default function AuthScreen() {
         if (error) throw error
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.')
+      setError(err instanceof Error ? otpErrorMessage(err.message) : 'Something went wrong. Please try again.')
     } finally {
       setBusy(false)
     }
@@ -117,11 +155,11 @@ export default function AuthScreen() {
               ? 'Welcome back'
               : mode === 'signup'
                 ? 'Create your account'
-                : 'Sign in with a link'}
+                : 'Sign in with a code'}
           </h2>
           <p className="mt-1 text-sm leading-relaxed text-slate-500">
-            {mode === 'magic'
-              ? 'No password needed — we email you a one-tap sign-in link.'
+            {mode === 'code'
+              ? 'No password needed — we email you a 6-digit sign-in code.'
               : 'Your businesses, claims and evidence stay private to your account.'}
           </p>
 
@@ -174,7 +212,7 @@ export default function AuthScreen() {
                 onChange={(e) => setEmail(e.target.value)}
               />
             </div>
-            {mode !== 'magic' && (
+            {mode !== 'code' && (
               <div>
                 <label htmlFor="auth-password" className={labelCls}>
                   Password
@@ -192,6 +230,44 @@ export default function AuthScreen() {
                 />
               </div>
             )}
+            {mode === 'code' && codeSentTo && (
+              <div>
+                <label htmlFor="auth-code" className={labelCls}>
+                  6-digit code from your email
+                </label>
+                <input
+                  id="auth-code"
+                  className={`${inputCls} text-center text-xl font-bold tracking-[0.4em]`}
+                  autoComplete="one-time-code"
+                  inputMode="numeric"
+                  placeholder="123456"
+                  value={code}
+                  onChange={(e) => setCode(normalizeOtpCode(e.target.value))}
+                />
+                <div className="mt-2 flex items-center justify-between text-sm">
+                  <button
+                    type="button"
+                    className="font-semibold text-emerald-700 disabled:text-slate-400"
+                    disabled={busy || cooldown > 0}
+                    onClick={async () => {
+                      setBusy(true); setError(''); setNotice('')
+                      try { await sendCode() } catch (err) {
+                        setError(err instanceof Error ? otpErrorMessage(err.message) : 'Could not resend the code.')
+                      } finally { setBusy(false) }
+                    }}
+                  >
+                    {cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend code'}
+                  </button>
+                  <button
+                    type="button"
+                    className="font-semibold text-slate-500"
+                    onClick={() => { setCodeSentTo(''); setCode(''); setNotice('') }}
+                  >
+                    Use a different email
+                  </button>
+                </div>
+              </div>
+            )}
             <button type="submit" disabled={busy} className={`${primaryBtn} w-full`}>
               {busy
                 ? 'Please wait…'
@@ -199,7 +275,9 @@ export default function AuthScreen() {
                   ? 'Sign in'
                   : mode === 'signup'
                     ? 'Create account'
-                    : 'Email me a sign-in link'}
+                    : codeSentTo && codeSentTo === email.trim()
+                      ? 'Verify code and sign in'
+                      : 'Email me a sign-in code'}
             </button>
           </form>
 
@@ -207,9 +285,9 @@ export default function AuthScreen() {
             <button
               type="button"
               className={`${ghostBtn} mt-3 w-full`}
-              onClick={() => setMode('magic')}
+              onClick={() => setMode('code')}
             >
-              Forgot password? Use a magic link
+              Forgot password? Use an email code
             </button>
           )}
         </section>
